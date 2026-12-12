@@ -1,8 +1,23 @@
-export const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+const CONFIGURED_API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+const COOKIE_SESSION = "cookie-session";
+
+export function getApiBase() {
+  if (typeof window === "undefined") return CONFIGURED_API;
+  try {
+    const url = new URL(CONFIGURED_API);
+    const browserHost = window.location.hostname;
+    if (["localhost", "127.0.0.1"].includes(browserHost) && ["localhost", "127.0.0.1"].includes(url.hostname)) {
+      url.hostname = browserHost;
+    }
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return CONFIGURED_API;
+  }
+}
 
 export type Person = {
-  id: string; phone: string; username: string; display_name: string; avatar: string; about: string;
-  online?: boolean; is_contact?: boolean; role?: string;
+  id: string; phone: string | null; email: string | null; username: string; display_name: string; avatar: string; about: string;
+  nickname?: string | null; account_display_name?: string; online?: boolean; is_contact?: boolean; role?: string;
 };
 export type Reaction = { emoji: string; user_id: string };
 export type Message = {
@@ -20,8 +35,8 @@ export type User = Person;
 export async function api<T>(path: string, token?: string | null, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${API}${path}`, { ...init, headers, cache: "no-store" });
+  if (token && token !== COOKIE_SESSION) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${getApiBase()}${path}`, { ...init, headers, cache: "no-store", credentials: "include" });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
   return data as T;
