@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.py[cod]
+__pycache__/
+.venv/
+venv/
+backend/signal.db
+.env
+.env.local
+.DS_Store

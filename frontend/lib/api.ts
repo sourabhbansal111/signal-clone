@@ -1,0 +1,54 @@
+export const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+
+export type Person = {
+  id: string; phone: string; username: string; display_name: string; avatar: string; about: string;
+  online?: boolean; is_contact?: boolean; role?: string;
+};
+export type Reaction = { emoji: string; user_id: string };
+export type Message = {
+  id: string; conversation_id: string; sender_id: string; sender_name: string; sender_avatar: string;
+  body: string; created_at: string; reply_to_id: string | null; expires_at: string | null;
+  status: "sent" | "delivered" | "read"; reactions: Reaction[];
+};
+export type Conversation = {
+  id: string; is_group: boolean; name: string; avatar: string; members: Person[];
+  last_message: { id: string; body: string; sender_id: string; sender_name: string; created_at: string } | null;
+  unread_count: number; created_at: string;
+};
+export type User = Person;
+
+export async function api<T>(path: string, token?: string | null, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API}${path}`, { ...init, headers, cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
+  return data as T;
+}
+
+export function initials(name: string) {
+  return name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+}
+
+export function formatListTime(date: string | null | undefined) {
+  if (!date) return "";
+  const then = new Date(date);
+  const now = new Date();
+  if (then.toDateString() === now.toDateString()) return then.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (then.getFullYear() === now.getFullYear()) return then.toLocaleDateString([], { month: "short", day: "numeric" });
+  return then.toLocaleDateString([], { year: "2-digit", month: "numeric", day: "numeric" });
+}
+
+export function formatMessageTime(date: string) {
+  return new Date(date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+export function formatDay(date: string) {
+  const d = new Date(date);
+  const today = new Date();
+  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+}
