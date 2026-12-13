@@ -1,7 +1,6 @@
 const API_HOST = process.env.NEXT_PUBLIC_API_HOST?.replace(/^https?:\/\//, "").replace(/\/+$/, "");
 const CONFIGURED_API = process.env.NEXT_PUBLIC_API_URL
   || (API_HOST ? `https://${API_HOST}/api` : "http://127.0.0.1:8000/api");
-const COOKIE_SESSION = "cookie-session";
 
 export function getApiBase() {
   if (typeof window === "undefined") return CONFIGURED_API;
@@ -46,7 +45,7 @@ export type User = Person;
 export async function api<T>(path: string, token?: string | null, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  if (token && token !== COOKIE_SESSION) headers.set("Authorization", `Bearer ${token}`);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetch(`${getApiBase()}${path}`, { ...init, headers, cache: "no-store", credentials: "include" });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);

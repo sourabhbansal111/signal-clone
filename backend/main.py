@@ -362,8 +362,9 @@ class ConnectionManager:
         self.clients: dict[str, set[WebSocket]] = {}
         self.lock = asyncio.Lock()
 
-    async def connect(self, user_id: str, ws: WebSocket) -> None:
-        await ws.accept()
+    async def connect(self, user_id: str, ws: WebSocket, *, accepted: bool = False) -> None:
+        if not accepted:
+            await ws.accept()
         async with self.lock:
             self.clients.setdefault(user_id, set()).add(ws)
 
@@ -444,7 +445,7 @@ def duplicate_registration_message(fields: list[str]) -> str:
 
 
 def require_user(request: Request, authorization: str | None = Header(default=None)) -> dict[str, Any]:
-    raw_token = request.cookies.get("signal_session") or (authorization.removeprefix("Bearer ") if authorization else "")
+    raw_token = (authorization.removeprefix("Bearer ") if authorization else "") or request.cookies.get("signal_session", "")
     if not raw_token:
         raise HTTPException(401, "Please sign in")
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
@@ -592,7 +593,7 @@ def demo_login(response: Response) -> dict[str, Any]:
     session = new_session("alice")
     set_session_cookie(response, session["token"])
     with connect() as db:
-        return {"user": user_dict(db.execute("SELECT * FROM users WHERE id='alice'").fetchone())}
+        return {"user": user_dict(db.execute("SELECT * FROM users WHERE id='alice'").fetchone()), "token": session["token"]}
 
 
 @app.post("/api/auth/otp/send")
@@ -720,12 +721,12 @@ async def verify_otp(payload: OtpVerifyInput, response: Response) -> dict[str, A
     session = new_session(user_id)
     set_session_cookie(response, session["token"])
     with connect() as db:
-        return {"user": user_dict(db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone())}
+        return {"user": user_dict(db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()), "token": session["token"]}
 
 
 @app.post("/api/auth/logout")
 def logout(request: Request, response: Response, user: dict[str, Any] = Depends(require_user), authorization: str | None = Header(default=None)) -> dict[str, bool]:
-    raw_token = request.cookies.get("signal_session") or (authorization.removeprefix("Bearer ") if authorization else "")
+    raw_token = (authorization.removeprefix("Bearer ") if authorization else "") or request.cookies.get("signal_session", "")
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest() if raw_token else ""
     with connect() as db:
         db.execute("DELETE FROM sessions WHERE token=?", (token_hash,))
@@ -1084,7 +1085,14 @@ async def remove_group_member(conversation_id: str, member_id: str, user: dict[s
 
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket) -> None:
-    raw_token = ws.cookies.get("signal_session", "")
+    await ws.accept()
+    try:
+        auth_event = await asyncio.wait_for(ws.receive_json(), timeout=10)
+    except (asyncio.TimeoutError, WebSocketDisconnect, RuntimeError):
+        await ws.close(code=4401)
+        return
+    raw_token = str(auth_event.get("token", "")) if isinstance(auth_event, dict) else ""
+    raw_token = raw_token or ws.cookies.get("signal_session", "")
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest() if raw_token else ""
     with connect() as db:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=SESSION_DAYS)).isoformat()
@@ -1093,8 +1101,9 @@ async def websocket_endpoint(ws: WebSocket) -> None:
         await ws.close(code=4401)
         return
     user_id = row["user_id"]
-    await manager.connect(user_id, ws)
+    await manager.connect(user_id, ws, accepted=True)
     try:
+        await ws.send_json({"type": "ready"})
         await manager.broadcast_presence(user_id, True)
         while True:
             event = await ws.receive_json()

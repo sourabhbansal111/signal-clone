@@ -77,8 +77,8 @@ The tests use a temporary SQLite database and upload directory; they do not chan
 
 ## Architecture
 
-- **Frontend:** Next.js App Router, React, TypeScript, and CSS. The desktop interface uses a navigation rail, section sidebar, and chat pane; it calls the backend through the shared API helper and restores sessions from an HttpOnly cookie.
-- **Backend:** FastAPI serves the REST API and a cookie-authenticated WebSocket endpoint. Message writes go to SQLite before conversation members receive live updates.
+- **Frontend:** Next.js App Router, React, TypeScript, and CSS. The desktop interface uses a navigation rail, section sidebar, and chat pane; it calls the backend through the shared API helper and restores the opaque session token from browser storage.
+- **Backend:** FastAPI serves the REST API and an authenticated WebSocket endpoint. REST requests use bearer tokens, with an HttpOnly cookie fallback for compatibility. Message writes go to SQLite before conversation members receive live updates.
 - **Realtime:** WebSockets carry new and updated messages, typing state, presence, read receipts, and inbox changes. The frontend refreshes conversation state after reconnecting.
 - **Persistence:** SQLite stores accounts, sessions, contacts, conversations, membership, messages, media metadata, and reactions. Uploaded media files share the named Docker data volume with the database.
 
@@ -100,7 +100,7 @@ The tests use a temporary SQLite database and upload directory; they do not chan
 
 ## API overview
 
-REST routes use the `/api` prefix. After sign in, the browser sends the session cookie automatically.
+REST routes use the `/api` prefix. After sign in, the browser sends the opaque session token as a bearer token. The WebSocket authenticates with the same token in its initial auth message. An HttpOnly cookie remains available as a REST compatibility fallback.
 
 | Method | Route | Purpose |
 | --- | --- | --- |

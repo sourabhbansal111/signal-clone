@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { api, formatDay, formatListTime, formatMessageTime, getApiBase, getMediaUrl, initials, type Conversation, type Message, type Person, type User } from "@/lib/api";
 
-const COOKIE_SESSION = "cookie-session";
+const SESSION_TOKEN_KEY = "signal-session-token";
 const MAX_ATTACHMENTS = 8;
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 const ALLOWED_ATTACHMENT_TYPES = new Set([
@@ -134,7 +134,7 @@ function PhoneNumberField({ countryId, phone, onCountryChange, onPhoneChange, hi
   </label>;
 }
 
-function AuthScreen({ onSession }: { onSession: (data: { user: User }) => void | Promise<void> }) {
+function AuthScreen({ onSession }: { onSession: (data: { user: User; token: string }) => void | Promise<void> }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [step, setStep] = useState<"account" | "code">("account");
   const [phone, setPhone] = useState("");
@@ -162,7 +162,7 @@ function AuthScreen({ onSession }: { onSession: (data: { user: User }) => void |
     event.preventDefault(); setError("");
     setBusy(true);
     try {
-      const result = await api<{ user: User }>("/auth/otp/verify", undefined, { method: "POST", body: JSON.stringify({ challenge_id: challengeId, code: otp }) });
+      const result = await api<{ user: User; token: string }>("/auth/otp/verify", undefined, { method: "POST", body: JSON.stringify({ challenge_id: challengeId, code: otp }) });
       await onSession(result);
     } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); }
     finally { setBusy(false); }
@@ -291,10 +291,11 @@ export default function Home() {
     } catch { return null; }
   }, [token, user?.id]);
 
-  const enterSession = useCallback(async (session: { user: User }) => {
+  const enterSession = useCallback(async (session: { user: User; token: string }) => {
     localStorage.removeItem("signal-demo-session"); localStorage.removeItem("signal-demo-signed-out");
-    setToken(COOKIE_SESSION); setUser(session.user); setConnectionError(false); setActiveSection("chats");
-    try { await loadInbox(COOKIE_SESSION); } catch { setConnectionError(true); }
+    localStorage.setItem(SESSION_TOKEN_KEY, session.token);
+    setToken(session.token); setUser(session.user); setConnectionError(false); setActiveSection("chats");
+    try { await loadInbox(session.token); } catch { setConnectionError(true); }
     setReady(true);
   }, [loadInbox]);
 
@@ -302,10 +303,12 @@ export default function Home() {
     setDark(localStorage.getItem("signal-dark") !== "false");
     localStorage.removeItem("signal-demo-session"); localStorage.removeItem("signal-demo-signed-out");
     (async () => {
+      const savedToken = localStorage.getItem(SESSION_TOKEN_KEY);
+      if (!savedToken) { setToken(null); setUser(null); setReady(true); return; }
       try {
-        const me = await api<User>("/me");
-        setToken(COOKIE_SESSION); setUser(me); await loadInbox(COOKIE_SESSION); setConnectionError(false);
-      } catch { setToken(null); setUser(null); }
+        const me = await api<User>("/me", savedToken);
+        setToken(savedToken); setUser(me); await loadInbox(savedToken); setConnectionError(false);
+      } catch { localStorage.removeItem(SESSION_TOKEN_KEY); setToken(null); setUser(null); }
       finally { setReady(true); }
     })();
   }, [loadInbox]);
@@ -340,9 +343,10 @@ export default function Home() {
       setLiveState(hasConnected ? "reconnecting" : "connecting");
       const wsBase = getApiBase().replace(/^http/, "ws").replace(/\/api\/?$/, "");
       const currentSocket = new WebSocket(`${wsBase}/ws`); socket = currentSocket; wsRef.current = currentSocket;
-      currentSocket.onopen = () => { hasConnected = true; setLiveState("connected"); void syncAfterConnect(); };
+      currentSocket.onopen = () => currentSocket.send(JSON.stringify({ type: "auth", token }));
       currentSocket.onmessage = event => {
         const data = JSON.parse(event.data) as Record<string, any>;
+        if (data.type === "ready") { hasConnected = true; setLiveState("connected"); void syncAfterConnect(); return; }
         if (data.type === "inbox:changed") {
           void syncAfterConnect();
         }
@@ -547,6 +551,7 @@ export default function Home() {
 
   async function signOut() {
     if (token) api("/auth/logout", token, { method: "POST" }).catch(() => undefined);
+    localStorage.removeItem(SESSION_TOKEN_KEY);
     localStorage.removeItem("signal-demo-session"); localStorage.removeItem("signal-demo-signed-out");
     setToken(null); setUser(null); setConversations([]); setContacts([]); setMessages([]); setSelectedId(null); setActiveSection("chats"); setMobileChat(false);
   }

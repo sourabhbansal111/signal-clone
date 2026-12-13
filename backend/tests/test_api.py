@@ -31,6 +31,11 @@ def login_as(user_id: str) -> str:
     return main.new_session(user_id)["token"]
 
 
+def authenticate_websocket(socket, token: str) -> None:
+    socket.send_json({"type": "auth", "token": token})
+    assert socket.receive_json() == {"type": "ready"}
+
+
 def create_direct(client: TestClient) -> dict:
     response = client.post("/api/conversations", json={"user_id": "ben"})
     assert response.status_code == 200
@@ -106,7 +111,20 @@ def test_fixed_otp_registers_an_account(client: TestClient):
     verified = client.post("/api/auth/otp/verify", json={"challenge_id": challenge_id, "code": "0000"})
     assert verified.status_code == 200
     assert verified.json()["user"]["username"] == "test_person"
+    bearer_client = TestClient(main.app)
+    assert bearer_client.get("/api/me", headers={"Authorization": f"Bearer {verified.json()['token']}"}).status_code == 200
     assert client.get("/api/me").json()["phone"] == "+14155550199"
+
+
+def test_seeded_people_are_searchable_by_phone(client: TestClient):
+    bearer_client = TestClient(main.app)
+    response = bearer_client.get(
+        "/api/users/search", params={"q": "9876501102"},
+        headers={"Authorization": f"Bearer {login_as('alice')}"},
+    )
+    assert response.status_code == 200
+    people = response.json()
+    assert any(person["id"] == "arjun" and person["phone"] == "+919876501102" for person in people)
 
 
 def test_registration_rejects_duplicate_phone_and_username(client: TestClient):
@@ -176,8 +194,9 @@ def test_profile_updates_persist(client: TestClient):
 def test_direct_messages_persist_and_reach_websocket(client: TestClient):
     conversation = create_direct(client)
     recipient = TestClient(main.app)
-    recipient.cookies.set("signal_session", login_as("ben"))
+    recipient_token = login_as("ben")
     with recipient.websocket_connect("/ws") as socket:
+        authenticate_websocket(socket, recipient_token)
         sent = client.post(
             f"/api/conversations/{conversation['id']}/messages",
             json={"body": "A persisted message"},
@@ -192,7 +211,10 @@ def test_direct_messages_persist_and_reach_websocket(client: TestClient):
     assert history.status_code == 200
     assert any(message["body"] == "A persisted message" for message in history.json())
 
-    read = recipient.post(f"/api/conversations/{conversation['id']}/read")
+    read = recipient.post(
+        f"/api/conversations/{conversation['id']}/read",
+        headers={"Authorization": f"Bearer {recipient_token}"},
+    )
     assert read.status_code == 200
     updated = client.get(f"/api/conversations/{conversation['id']}/messages").json()
     assert any(message["body"] == "A persisted message" and message["status"] == "read" for message in updated)
@@ -201,9 +223,11 @@ def test_direct_messages_persist_and_reach_websocket(client: TestClient):
 def test_typing_indicator_reaches_other_conversation_member(client: TestClient):
     conversation = create_direct(client)
     recipient = TestClient(main.app)
-    recipient.cookies.set("signal_session", login_as("ben"))
+    recipient_token = login_as("ben")
     with recipient.websocket_connect("/ws") as recipient_socket:
+        authenticate_websocket(recipient_socket, recipient_token)
         with client.websocket_connect("/ws") as sender_socket:
+            authenticate_websocket(sender_socket, client.cookies.get("signal_session"))
             recipient_socket.receive_json()  # Presence event from the sender connecting.
             sender_socket.send_json({
                 "type": "typing",
