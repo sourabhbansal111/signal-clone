@@ -69,6 +69,16 @@ def test_extra_demo_accounts_have_five_active_direct_chats_each(client: TestClie
             assert message_stats["latest"] > recent_cutoff
 
 
+def test_cors_accepts_render_frontend_hostname(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000")
+    monkeypatch.setenv("CORS_ORIGIN_HOST", "sourabhbansal111-signal-clone-web.onrender.com")
+
+    assert main.configured_cors_origins() == [
+        "http://localhost:3000",
+        "https://sourabhbansal111-signal-clone-web.onrender.com",
+    ]
+
+
 def test_authentication_session_and_logout(client: TestClient):
     token = client.cookies.get("signal_session")
     assert client.get("/api/me").status_code == 200

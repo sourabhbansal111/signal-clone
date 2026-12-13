@@ -555,6 +555,17 @@ def message_payload(db: sqlite3.Connection, row: sqlite3.Row, current_id: str) -
     return {"id": row["id"], "conversation_id": row["conversation_id"], "sender_id": row["sender_id"], "sender_name": sender["nickname"] or sender["display_name"], "sender_avatar": sender["avatar"], "body": row["body"], "created_at": row["created_at"], "reply_to_id": row["reply_to_id"], "expires_at": row["expires_at"], "status": status, "reactions": [{"emoji": r["emoji"], "user_id": r["user_id"]} for r in reaction_rows], "attachments": [{"id": a["id"], "file_name": a["file_name"], "media_type": a["media_type"], "mime_type": a["mime_type"], "file_size": a["file_size"], "url": f"/api/attachments/{a['id']}"} for a in attachments]}
 
 
+def configured_cors_origins() -> list[str]:
+    defaults = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
+    origins = [origin.strip().rstrip("/") for origin in os.getenv("CORS_ORIGINS", defaults).split(",") if origin.strip()]
+    frontend_host = os.getenv("CORS_ORIGIN_HOST", "").strip().rstrip("/")
+    if frontend_host:
+        if not frontend_host.startswith(("http://", "https://")):
+            frontend_host = f"https://{frontend_host}"
+        origins.append(frontend_host)
+    return list(dict.fromkeys(origins))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
@@ -562,7 +573,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Secure Messaging Platform API", version="1.0.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001").split(",")], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=configured_cors_origins(), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 

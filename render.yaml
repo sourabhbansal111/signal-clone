@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: sourabhbansal111-signal-clone-api
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    disk:
+      name: signal-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: SIGNAL_DB_PATH
+        value: /data/signal.db
+      - key: SIGNAL_UPLOAD_DIR
+        value: /data/uploads
+      - key: CORS_ORIGIN_HOST
+        value: sourabhbansal111-signal-clone-web.onrender.com
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: OTP_SIGNING_SECRET
+        generateValue: true
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: ALLOW_DEMO_AUTH
+        value: "false"
+
+  - type: web
+    name: sourabhbansal111-signal-clone-web
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: NEXT_PUBLIC_API_HOST
+        fromService:
+          type: web
+          name: sourabhbansal111-signal-clone-api
+          property: host

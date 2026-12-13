@@ -31,7 +31,13 @@ The named `signal-data` Docker volume keeps accounts, messages, and uploaded med
 
 To log in to seeded sample accounts directly, set `ALLOW_DEMO_AUTH=true` in `.env` and restart. Otherwise, create a new account and use the fixed code `0000`.
 
-For a hosted Compose deployment, set `NEXT_PUBLIC_API_URL` to the public API URL ending in `/api`, `CORS_ORIGINS` to the exact frontend origin, and `COOKIE_SECURE=true`. If the frontend and API use different registrable domains, also set `COOKIE_SAMESITE=none`; both must be served over HTTPS. Mount persistent storage at `/data` for SQLite and uploaded media. The WebSocket manager and SQLite setup are single-instance, so run one backend instance.
+## Deploy with Render
+
+The root [`render.yaml`](render.yaml) defines separate Docker web services for the frontend and FastAPI backend. Connect the public GitHub repository to Render as a Blueprint and deploy both services. The blueprint wires the API hostname into the frontend build and restricts credentialed CORS to the frontend host. If you rename the frontend service or change its Render domain, update `CORS_ORIGIN_HOST` on the API service to match. Once live, open the frontend service URL and register with the fixed demo code `0000`.
+
+The API service mounts `/data` for SQLite and uploaded media and runs as a single instance. The blueprint uses paid `starter` services because Render persistent disks are available only on paid services; without the disk, SQLite accounts and uploads would be lost on restarts. The fixed OTP is intentionally demo-only. Set `ALLOW_DEMO_AUTH=true` only if you want the seeded account shortcut enabled for a demo.
+
+If you use a custom frontend domain on a different registrable domain from the API, set the backend `COOKIE_SAMESITE` to `none` and keep `COOKIE_SECURE=true`. The WebSocket manager and SQLite setup are single-instance, so do not scale the API horizontally.
 
 ## Run without Docker
 
