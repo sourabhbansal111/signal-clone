@@ -38,8 +38,5 @@ services:
     envVars:
       - key: PORT
         value: "10000"
-      - key: NEXT_PUBLIC_API_HOST
-        fromService:
-          type: web
-          name: sourabhbansal111-signal-clone-api
-          property: host
+      - key: NEXT_PUBLIC_API_URL
+        value: https://sourabhbansal111-signal-clone-api.onrender.com/api
