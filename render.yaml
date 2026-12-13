@@ -2,15 +2,11 @@ services:
   - type: web
     name: sourabhbansal111-signal-clone-api
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /api/health
-    disk:
-      name: signal-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: PORT
         value: "10000"
@@ -34,7 +30,7 @@ services:
   - type: web
     name: sourabhbansal111-signal-clone-web
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: ./frontend
