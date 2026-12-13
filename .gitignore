@@ -34,6 +34,7 @@ env/
 *.sqlite
 *.sqlite3
 *.log
+backend/uploads/
 
 # Editor and operating system files
 .DS_Store

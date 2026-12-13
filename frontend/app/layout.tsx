@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./signal-theme.css";
 
 export const metadata: Metadata = {
-  title: "Signal — Private Messenger",
-  description: "A private messaging experience, inspired by Signal.",
+  title: "Secure Messaging Platform | Signal Private Messenger",
+  description: "Secure Messaging Platform — a Signal-inspired messaging experience.",
   icons: { icon: "/favicon.svg" },
 };
 

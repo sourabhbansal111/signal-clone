@@ -15,15 +15,24 @@ export function getApiBase() {
   }
 }
 
+export function getMediaUrl(path: string) {
+  try { return new URL(path, `${new URL(getApiBase()).origin}/`).toString(); }
+  catch { return path; }
+}
+
 export type Person = {
-  id: string; phone: string | null; email: string | null; username: string; display_name: string; avatar: string; about: string;
+  id: string; phone: string | null; username: string; display_name: string; avatar: string; about: string;
   nickname?: string | null; account_display_name?: string; online?: boolean; is_contact?: boolean; role?: string;
 };
 export type Reaction = { emoji: string; user_id: string };
+export type Attachment = {
+  id: string; file_name: string; media_type: "image" | "video"; mime_type: string;
+  file_size: number; url: string;
+};
 export type Message = {
   id: string; conversation_id: string; sender_id: string; sender_name: string; sender_avatar: string;
   body: string; created_at: string; reply_to_id: string | null; expires_at: string | null;
-  status: "sent" | "delivered" | "read"; reactions: Reaction[];
+  status: "sent" | "delivered" | "read"; reactions: Reaction[]; attachments: Attachment[];
 };
 export type Conversation = {
   id: string; is_group: boolean; name: string; avatar: string; members: Person[];

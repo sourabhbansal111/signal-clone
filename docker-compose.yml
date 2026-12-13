@@ -4,11 +4,12 @@ services:
     environment:
       PORT: 8000
       SIGNAL_DB_PATH: /data/signal.db
-      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001
+      SIGNAL_UPLOAD_DIR: /data/uploads
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      GMAIL_USERNAME: ${GMAIL_USERNAME:-}
-      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
-      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      OTP_SIGNING_SECRET: ${OTP_SIGNING_SECRET:-signal-clone-demo-fixed-otp}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       ALLOW_DEMO_AUTH: ${ALLOW_DEMO_AUTH:-false}
     ports:
       - "8000:8000"
@@ -18,7 +19,7 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: http://127.0.0.1:8000/api
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://127.0.0.1:8000/api}
     ports:
       - "3001:3000"
     depends_on:
